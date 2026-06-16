@@ -1,72 +1,86 @@
-<!DOCTYPE html>
-<html lang="zh-TW">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>韓國代購進貨單</title>
-<style>
-    :root { --navy: #1a2233; --coral: #e8634a; --gray-bg: #f5f6f8; --gray-line: #e8eaed; --gray-text: #8a95a3; }
-    body { font-family: sans-serif; background: var(--gray-bg); margin: 0; padding-bottom: 90px; }
-    .app-header { background: var(--navy); color: white; padding: 15px; position: sticky; top: 0; z-index: 100; }
-    .card { background: white; margin: 10px; padding: 15px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
-    .form-group { margin-bottom: 15px; }
-    input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--gray-line); border-radius: 8px; box-sizing: border-box; }
-    .btn { padding: 12px; border: none; border-radius: 8px; background: var(--navy); color: white; width: 100%; font-weight: bold; }
-    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 200; }
-    .modal.open { display: block; }
-    .sheet { position: absolute; bottom: 0; width: 100%; background: white; padding: 20px; border-radius: 20px 20px 0 0; box-sizing: border-box; }
-</style>
-</head>
-<body>
-
-<header class="app-header">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h1>🇰🇷 代購進貨單</h1>
-        <button onclick="toggleModal(true)" style="background:var(--coral);border:none;color:white;padding:8px 16px;border-radius:8px;">＋ 新增</button>
+<textarea class="form-control" id="fNote" placeholder="備註資訊..."></textarea>
     </div>
-</header>
-
-<div id="orderList" style="margin-top:10px;"></div>
-
-<div id="addModal" class="modal">
-    <div class="sheet">
-        <h3>新增記錄</h3>
-        <div class="form-group"><input type="date" id="fDate"></div>
-        <div class="form-group"><input type="text" id="fStore" placeholder="免稅店名稱"></div>
-        <div class="form-group"><input type="number" id="fAmount" placeholder="台幣金額"></div>
-        <button class="btn" onclick="saveOrder()">儲存</button>
-        <button class="btn" style="background:transparent;color:gray;margin-top:10px;" onclick="toggleModal(false)">取消</button>
+    <div class="form-btn-row">
+      <button class="btn-secondary" onclick="closeAllSheets()">取消</button>
+      <button class="btn-primary" onclick="saveOrder()">儲存記錄</button>
     </div>
+  </div>
 </div>
 
 <script>
-    function toggleModal(show) { document.getElementById('addModal').className = show ? 'modal open' : 'modal'; }
-    function saveOrder() {
-        const order = {
-            date: document.getElementById('fDate').value,
-            store: document.getElementById('fStore').value,
-            amount: document.getElementById('fAmount').value
-        };
-        let orders = JSON.parse(localStorage.getItem('koreaOrders') || '[]');
-        orders.push(order);
-        localStorage.setItem('koreaOrders', JSON.stringify(orders));
-        renderList();
-        toggleModal(false);
+  // 核心功能：初始化與資料處理
+  let orders = JSON.parse(localStorage.getItem('koreaOrders') || '[]');
+
+  function switchView(viewId, el, navEl) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + viewId).classList.add('active');
+    
+    if(el) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
     }
-    function renderList() {
-        const orders = JSON.parse(localStorage.getItem('koreaOrders') || '[]');
-        const list = document.getElementById('orderList');
-        list.innerHTML = orders.map(o => `
-            <div class="card">
-                <div style="display:flex;justify-content:space-between;">
-                    <strong>${o.store}</strong>
-                    <span style="color:var(--coral)">NT$ ${o.amount}</span>
-                </div>
-                <div style="font-size:12px;color:gray;">${o.date}</div>
-            </div>
-        `).join('');
+    if(navEl) {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      navEl.classList.add('active');
     }
+    if(viewId === 'list') renderList();
+    if(viewId === 'stats') renderStats();
+  }
+
+  function openAddSheet(data = null) {
+    document.getElementById('addSheet').classList.add('open');
+    document.getElementById('modalOverlay').classList.add('open');
+    document.getElementById('fDate').valueAsDate = new Date();
+  }
+
+  function closeAllSheets() {
+    document.getElementById('addSheet').classList.remove('open');
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+
+  function saveOrder() {
+    const order = {
+      id: Date.now(),
+      date: document.getElementById('fDate').value,
+      store: document.getElementById('fStore').value,
+      amountTWD: document.getElementById('fAmountTWD').value,
+      status: document.getElementById('fStatus').value,
+      note: document.getElementById('fNote').value
+    };
+    orders.push(order);
+    localStorage.setItem('koreaOrders', JSON.stringify(orders));
     renderList();
+    closeAllSheets();
+  }
+
+  function renderList() {
+    const list = document.getElementById('orderList');
+    list.innerHTML = orders.length ? orders.map(o => `
+      <div class="order-card">
+        <div class="card-top">
+          <div class="card-main">
+            <div class="card-row1">
+              <span class="card-store-name">${o.store}</span>
+              <span class="card-twn">NT$ ${o.amountTWD}</span>
+            </div>
+            <div class="card-row2">
+              <span class="card-date">${o.date}</span>
+              <span class="status-pill status-${o.status}">${o.status}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-state">目前沒有進貨記錄</div>';
+    
+    document.getElementById('totalCount').innerText = orders.length + ' 筆';
+    document.getElementById('sumTWD').innerText = orders.reduce((sum, o) => sum + Number(o.amountTWD), 0);
+  }
+
+  // 初始化執行
+  window.onload = () => {
+    renderList();
+    document.getElementById('loadingOverlay').classList.add('hide');
+  };
 </script>
 </body>
 </html>
